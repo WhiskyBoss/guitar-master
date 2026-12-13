@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>吉他指板大師 Guitar Master</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:#171208;color:#f7ecd9}
+header{text-align:center;padding:22px 14px 6px}h1{margin:0;font-size:clamp(26px,6vw,42px)}h1 span{color:#e8a33d}.sub{color:#cbb894}
+main{max-width:1080px;margin:auto;padding:12px}.card{background:#241a0e;border:1px solid #4a3719;border-radius:16px;padding:16px;margin:12px 0}
+button,select{background:#3a2a12;color:#ffe9c4;border:1px solid #7a5a24;border-radius:10px;padding:9px 13px;font-size:15px;cursor:pointer}
+button:hover{background:#4d3817}button.on{background:#e8a33d;color:#2a1a00;font-weight:800}
+.row{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:9px 0}label{color:#e3cf9f}
+.fbwrap{overflow-x:auto}.fretboard{display:grid;min-width:820px;background:linear-gradient(#5a3a18,#3d270e);border-radius:10px;padding:10px 6px}
+.cell{position:relative;height:38px;border-right:2px solid #b9b9b9;display:flex;align-items:center;justify-content:center}
+.cell::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:#d9c27a;opacity:.75}
+.cell.open{border-right:5px solid #f2e2b6}.cell .inlay{position:absolute;width:13px;height:13px;border-radius:50%;background:#e9dcc0;opacity:.35}
+.dot{position:relative;z-index:2;width:30px;height:30px;border-radius:50%;background:#2e7d6b;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid #bff3e4;cursor:pointer}
+.dot.root{background:#d94f30;border-color:#ffd2c2}.dot:hover{transform:scale(1.15)}
+.fnum{text-align:center;color:#cbb894;font-size:12px;padding-top:4px}.sname{font-weight:800;color:#e8a33d;text-align:center}
+.chordbox{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+#chordSvg{background:#1c1308;border-radius:12px;padding:8px}
+.big{font-size:30px;font-weight:900;color:#e8a33d}
+#flash{width:74px;height:74px;border-radius:50%;background:#3a2a12;border:3px solid #7a5a24;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;transition:background .05s}
+#flash.hit{background:#e8a33d;color:#2a1a00}#flash.accent{background:#d94f30;color:#fff}
+input[type=range]{accent-color:#e8a33d}.val{font-weight:800;color:#e8a33d}
+footer{max-width:1080px;margin:auto;padding:10px 18px 34px;color:#a8916a;font-size:13px;line-height:1.7}
+.note{color:#cbb894;font-size:14px;line-height:1.6}
+@media(max-width:640px){.cell{height:34px}.dot{width:27px;height:27px}}
+</style></head><body>
+<header><h1>🎸 吉他指板<span>大師</span></h1><p class="sub">音階・和弦・聽力訓練・節拍器・調音器，一頁搞定</p></header>
+<main>
+<section class="card"><h2>🎼 指板音階</h2>
+<div class="row"><label>根音 <select id="rootSel"></select></label>
+<label>音階 <select id="scaleSel"></select></label>
+<button id="labelsBtn" class="on">顯示音名</button>
+<button id="playScaleBtn">▶ 播放音階</button></div>
+<div class="fbwrap"><div class="fretboard" id="fretboard"></div></div>
+<p class="note" id="scaleInfo"></p><p class="note">點指板上的圓點可聽該音；紅色＝根音，綠色＝音階內其他音。</p></section>
+
+<section class="card"><h2>🎸 和弦圖庫</h2>
+<div class="row"><label>根音 <select id="chordRoot"></select></label>
+<label>和弦類型 <select id="chordType"></select></label>
+<button id="strumBtn">🎶 刷弦播放</button><button id="arpBtn">🎵 分解播放</button></div>
+<div class="chordbox"><div id="chordSvg"></div><div><div class="big" id="chordName"></div>
+<p class="note" id="chordInfo"></p><p class="note">圖中 ×＝不彈、○＝空弦、數字＝手指（1 食指…4 小指）；橫槓（barre）以粗線表示。</p></div></div></section>
+
+<section class="card"><h2>👂 聽力訓練</h2>
+<div class="row"><label>題型 <select id="quizMode"><option value="interval">音程辨識</option><option value="chord">和弦性質</option></select></label>
+<button id="quizPlay">▶ 播放題目</button><button id="quizNext">下一題</button>
+<span>分數 <b class="val" id="qScore">0</b>／<span id="qTotal">0</span>　連勝 <b class="val" id="qStreak">0</b></span></div>
+<div class="row" id="quizOpts"></div><p class="note" id="quizMsg">按「播放題目」開始作答。</p></section>
+
+<section class="card"><h2>⏱ 節拍器</h2>
+<div class="row"><div id="flash">–</div>
+<label>BPM <input id="metroBpm" type="range" min="40" max="208" value="90"> <span class="val" id="metroVal">90</span></label>
+<label>每小節拍數 <select id="beatsSel"><option>2</option><option>3</option><option selected>4</option><option>6</option></select></label>
+<button id="metroBtn">▶ 開始</button></div></section>
+
+<section class="card"><h2>🎯 調音器</h2>
+<p class="note">參考音（免麥克風）：點弦名播放標準音高，邊聽邊調。</p>
+<div class="row" id="refTones"></div>
+<p class="note">麥克風調音：按下後瀏覽器會要求麥克風權限；聲音僅在本機即時分析、<b>絕不上傳</b>，可隨時停止。若拒絕權限，仍可用上方參考音調音。</p>
+<div class="row"><button id="micBtn">🎤 啟用麥克風調音</button><span class="big" id="tunerNote">–</span><span id="tunerInfo" class="note"></span></div>
+<div style="height:14px;background:#3a2a12;border-radius:7px;position:relative;max-width:520px">
+<div style="position:absolute;left:50%;top:0;bottom:0;width:2px;background:#e8a33d"></div>
+<div id="tunerNeedle" style="position:absolute;left:50%;top:1px;width:10px;height:12px;border-radius:5px;background:#3ddc97;transform:translateX(-50%)"></div></div>
+</section>
+</main>
+<footer>隱私與免責：本頁所有運算與音訊分析均在本機瀏覽器處理，不上傳任何資料；麥克風聲音僅即時分析音高、不錄製不儲存。內容供音樂學習與教育用途。</footer>
+<script>
+"use strict";
+const NOTES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const NOTE_ZH={"C":"Do","D":"Re","E":"Mi","F":"Fa","G":"Sol","A":"La","B":"Si"};
+const TUNING=[40,45,50,55,59,64]; // low E..high E midi
+const STRING_NAMES=["六弦 E","五弦 A","四弦 D","三弦 G","二弦 B","一弦 E"];
+const FRETS=15;
+const SCALES={
+"大調 Major":{intervals:[0,2,4,5,7,9,11],degrees:["1","2","3","4","5","6","7"]},
+"自然小調 Minor":{intervals:[0,2,3,5,7,8,10],degrees:["1","2","♭3","4","5","♭6","♭7"]},
+"大調五聲音階":{intervals:[0,2,4,7,9],degrees:["1","2","3","5","6"]},
+"小調五聲音階":{intervals:[0,3,5,7,10],degrees:["1","♭3","4","5","♭7"]},
+"藍調 Blues":{intervals:[0,3,5,6,7,10],degrees:["1","♭3","4","♭5","5","♭7"]},
+"Dorian 調式":{intervals:[0,2,3,5,7,9,10],degrees:["1","2","♭3","4","5","6","♭7"]},
+"Phrygian 調式":{intervals:[0,1,3,5,7,8,10],degrees:["1","♭2","♭3","4","5","♭6","♭7"]},
+"Lydian 調式":{intervals:[0,2,4,6,7,9,11],degrees:["1","2","3","#4","5","6","7"]},
+"Mixolydian 調式":{intervals:[0,2,4,5,7,9,10],degrees:["1","2","3","4","5","6","♭7"]},
+"和聲小調":{intervals:[0,2,3,5,7,8,11],degrees:["1","2","♭3","4","5","♭6","7"]}
+};
+const CHORD_TYPES={
+"major":{label:"大三和弦",suffix:"",intervals:[0,4,7]},
+"minor":{label:"小三和弦",suffix:"m",intervals:[0,3,7]},
+"7":{label:"屬七和弦",suffix:"7",intervals:[0,4,7,10]},
+"maj7":{label:"大七和弦",suffix:"maj7",intervals:[0,4,7,11]},
+"min7":{label:"小七和弦",suffix:"m7",intervals:[0,3,7,10]},
+"sus2":{label:"Sus2",suffix:"sus2",intervals:[0,2,7]},
+"sus4":{label:"Sus4",suffix:"sus4",intervals:[0,5,7]},
+"add9":{label:"Add9",suffix:"add9",intervals:[0,4,7,14]},
+"dim":{label:"減三和弦",suffix:"dim",intervals:[0,3,6]},
+"aug":{label:"增三和弦",suffix:"aug",intervals:[0,4,8]}
+};
+// open shapes: frets low->high (-1 mute), fingers
+const OPEN={
+"C-major":{frets:[-1,3,2,0,1,0],fingers:[0,3,2,0,1,0]},"A-major":{frets:[-1,0,2,2,2,0],fingers:[0,0,1,2,3,0]},
+"G-major":{frets:[3,2,0,0,0,3],fingers:[2,1,0,0,0,3]},"E-major":{frets:[0,2,2,1,0,0],fingers:[0,2,3,1,0,0]},
+"D-major":{frets:[-1,-1,0,2,3,2],fingers:[0,0,0,1,3,2]},
+"A-minor":{frets:[-1,0,2,2,1,0],fingers:[0,0,2,3,1,0]},"E-minor":{frets:[0,2,2,0,0,0],fingers:[0,2,3,0,0,0]},
+"D-minor":{frets:[-1,-1,0,2,3,1],fingers:[0,0,0,2,3,1]},
+"C-7":{frets:[-1,3,2,3,1,0],fingers:[0,3,2,4,1,0]},"A-7":{frets:[-1,0,2,0,2,0],fingers:[0,0,2,0,3,0]},
+"G-7":{frets:[3,2,0,0,0,1],fingers:[3,2,0,0,0,1]},"E-7":{frets:[0,2,0,1,0,0],fingers:[0,2,0,1,0,0]},
+"D-7":{frets:[-1,-1,0,2,1,2],fingers:[0,0,0,2,1,3]},
+"C-maj7":{frets:[-1,3,2,0,0,0],fingers:[0,3,2,0,0,0]},"A-maj7":{frets:[-1,0,2,1,2,0],fingers:[0,0,3,1,2,0]},
+"E-maj7":{frets:[0,2,1,1,0,0],fingers:[0,3,2,1,0,0]},"D-maj7":{frets:[-1,-1,0,2,2,2],fingers:[0,0,0,1,2,3]},
+"A-min7":{frets:[-1,0,2,0,1,0],fingers:[0,0,2,0,1,0]},"E-min7":{frets:[0,2,0,0,0,0],fingers:[0,2,0,0,0,0]},
+"D-min7":{frets:[-1,-1,0,2,1,1],fingers:[0,0,0,2,1,1]},
+"A-sus2":{frets:[-1,0,2,2,0,0],fingers:[0,0,1,2,0,0]},"D-sus2":{frets:[-1,-1,0,2,3,0],fingers:[0,0,0,1,3,0]},
+"E-sus4":{frets:[0,2,2,2,0,0],fingers:[0,1,2,3,0,0]},"A-sus4":{frets:[-1,0,2,2,3,0],fingers:[0,0,1,2,3,0]},
+"D-sus4":{frets:[-1,-1,0,2,3,3],fingers:[0,0,0,1,3,4]},
+"C-add9":{frets:[-1,3,2,0,3,0],fingers:[0,2,1,0,3,0]},"G-add9":{frets:[3,0,0,0,0,3],fingers:[2,0,0,0,0,3]}
+};
+// barre templates relative to barre fret b (E-shape root on 6th, A-shape root on 5th)
+const BARRE_E={major:[0,2,2,1,0,0],minor:[0,2,2,0,0,0],"7":[0,2,0,1,0,0],maj7:[0,2,1,1,0,0],min7:[0,2,0,0,0,0],sus4:[0,2,2,2,0,0]};
+const BARRE_A={major:[-1,0,2,2,2,0],minor:[-1,0,2,2,1,0],"7":[-1,0,2,0,2,0],maj7:[-1,0,2,1,2,0],min7:[-1,0,2,0,1,0],sus2:[-1,0,2,2,0,0],sus4:[-1,0,2,2,3,0]};
+function midiToName(m){return NOTES[((m%12)+12)%12];}
+function midiToFreq(m){return 440*Math.pow(2,(m-69)/12);}
+function noteAt(stringIdx,fret){const midi=TUNING[stringIdx]+fret;return{midi,name:midiToName(midi),freq:midiToFreq(midi)};}
+function scaleNotes(root,scaleName){const sc=SCALES[scaleName];if(!sc)return[];
+return sc.intervals.map((iv,i)=>({interval:iv,degree:sc.degrees[i],name:NOTES[(root+iv)%12]}));}
+function chordNotes(root,type){const c=CHORD_TYPES[type];if(!c)return[];
+return c.intervals.map(iv=>NOTES[(root+iv)%12]);}
+function getChordShape(root,type){
+const key=NOTES[root]+"-"+type;
+if(OPEN[key])return{frets:OPEN[key].frets.slice(),fingers:OPEN[key].fingers.slice(),barre:0,baseFret:1,kind:"開放和弦"};
+// E-shape barre: root on 6th string (E=4)
+if(BARRE_E[type]){let b=((root-4)%12+12)%12;if(b===0)b=12;
+return{frets:BARRE_E[type].map(f=>f+b),fingers:BARRE_E[type].map(f=>f===0?1:Math.min(4,f+1)),barre:b,baseFret:b,kind:"E 型橫槓和弦"};}
+if(BARRE_A[type]){let b=((root-9)%12+12)%12;if(b===0)b=12;
+return{frets:BARRE_A[type].map(f=>f<0?-1:f+b),fingers:BARRE_A[type].map(f=>f<0?0:f===0?1:Math.min(4,f+1)),barre:b,baseFret:b,kind:"A 型橫槓和弦"};}
+// fallback: root-position notes on each string nearest root chord tones (dim/aug/add9 etc.)
+const tones=CHORD_TYPES[type].intervals.map(iv=>(root+iv)%12);
+const frets=TUNING.map(open=>{for(let f=0;f<=4;f++)if(tones.includes((open+f)%12))return f;return -1;});
+return{frets,fingers:frets.map(f=>f>0?Math.min(4,f):0),barre:0,baseFret:1,kind:"根音位置指型（參考）"};}
+/* audio: Karplus-Strong pluck */
+let actx=null;
+function ensureCtx(){if(actx)return actx;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;actx=new AC();return actx;}
+function pluck(freq,t,dur){if(!ensureCtx())return;t=t||actx.currentTime;dur=dur||2.2;
+const sr=actx.sampleRate,N=Math.max(2,Math.round(sr/freq)),len=Math.floor(sr*dur);
+const buf=actx.createBuffer(1,len,sr),d=buf.getChannelData(0);
+for(let i=0;i<N;i++)d[i]=Math.random()*2-1;
+for(let i=N;i<len;i++){const prev=d[i-N],next=d[i-N+1]||prev;d[i]=0.996*0.5*(prev+next);}
+const src=actx.createBufferSource();src.buffer=buf;
+const g=actx.createGain();g.gain.setValueAtTime(0.55,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+src.connect(g);g.connect(actx.destination);src.start(t);}
+function click(t,accent){if(!ensureCtx())return;const o=actx.createOscillator(),g=actx.createGain();
+o.frequency.value=accent?1568:1046;g.gain.setValueAtTime(accent?0.5:0.32,t);
+g.gain.exponentialRampToValueAtTime(0.0001,t+0.07);o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+0.08);}
+/* state + UI */
+const state={root:9,scale:"小調五聲音階",showLabels:true,chordRoot:7,chordType:"major",
+quiz:{score:0,total:0,streak:0,answer:null,mode:"interval",answered:false},
+metronome:{bpm:90,beats:4,playing:false,beat:0}};
+const $=id=>document.getElementById(id);
+function renderFretboard(){const fb=$("fretboard");fb.style.gridTemplateColumns="52px repeat("+(FRETS+1)+",1fr)";
+const sc=SCALES[state.scale],inScale={};
+sc.intervals.forEach((iv,i)=>inScale[(state.root+iv)%12]={degree:sc.degrees[i],isRoot:iv===0});
+let h="";
+for(let s=5;s>=0;s--){h+='<div class="sname">'+NOTES[TUNING[s]%12]+"</div>";
+for(let f=0;f<=FRETS;f++){const n=noteAt(s,f),info=inScale[n.midi%12];
+const inlay=[3,5,7,9,15].includes(f)&&s===2||f===12&&(s===1||s===3);
+h+='<div class="cell'+(f===0?" open":"")+'">'+(inlay?'<span class="inlay"></span>':"");
+if(info)h+='<div class="dot'+(info.isRoot?" root":"")+'" data-s="'+s+'" data-f="'+f+'" title="'+n.name+" "+info.degree+'">'+(state.showLabels?n.name:info.degree)+"</div>";
+h+="</div>";}}
+h+="<div></div>";for(let f=0;f<=FRETS;f++)h+='<div class="fnum">'+f+"</div>";
+fb.innerHTML=h;
+fb.querySelectorAll(".dot").forEach(d=>d.onclick=()=>{ensureCtx()&&actx.resume();pluck(noteAt(+d.dataset.s,+d.dataset.f).freq);});
+const notes=scaleNotes(state.root,state.scale);
+$("scaleInfo").textContent=NOTES[state.root]+" "+state.scale+"："+notes.map(n=>n.name+"（"+n.degree+"）").join("、");}
+function chordDiagramSVG(shape){const W=210,H=240,x0=32,y0=44,dx=29,dy=36,rows=5;
+const base=shape.baseFret>1?shape.baseFret:1;
+let s='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+" "+H+'" role="img" aria-label="和弦指法圖">';
+if(base===1)s+='<rect x="'+x0+'" y="'+(y0-5)+'" width="'+dx*5+'" height="6" fill="#f2e2b6"/>';
+else s+='<text x="2" y="'+(y0+16)+'" fill="#e8a33d" font-size="15" font-weight="bold">'+base+"fr</text>";
+for(let r=0;r<=rows;r++)s+='<line x1="'+x0+'" y1="'+(y0+r*dy)+'" x2="'+(x0+dx*5)+'" y2="'+(y0+r*dy)+'" stroke="#8a6a35" stroke-width="2"/>';
+for(let c=0;c<6;c++)s+='<line x1="'+(x0+c*dx)+'" y1="'+y0+'" x2="'+(x0+c*dx)+'" y2="'+(y0+rows*dy)+'" stroke="#d9c27a" stroke-width="'+(3-c*0.3)+'"/>';
+if(shape.barre)s+='<rect x="'+(x0-11)+'" y="'+(y0+dy/2-10)+'" width="'+(dx*5+22)+'" height="20" rx="10" fill="#d94f30" opacity="0.85"/>';
+shape.frets.forEach((f,c)=>{const x=x0+c*dx;
+if(f<0)s+='<text x="'+x+'" y="'+(y0-14)+'" fill="#ff8a70" font-size="17" text-anchor="middle">×</text>';
+else if(f===0)s+='<circle cx="'+x+'" cy="'+(y0-20)+'" r="7" fill="none" stroke="#bff3e4" stroke-width="2"/>';
+else{const rel=f-base;if(rel<0||rel>=rows)return;const y=y0+rel*dy+dy/2;
+if(!(shape.barre&&f===shape.barre))s+='<circle cx="'+x+'" cy="'+y+'" r="12" fill="#e8a33d"/>';
+const fg=shape.fingers[c];if(fg)s+='<text x="'+x+'" y="'+(y+5)+'" fill="#2a1a00" font-size="13" font-weight="bold" text-anchor="middle">'+fg+"</text>";}});
+return s+"</svg>";}
+function renderChord(){const shape=getChordShape(state.chordRoot,state.chordType);
+const name=NOTES[state.chordRoot]+CHORD_TYPES[state.chordType].suffix;
+$("chordName").textContent=name+"　"+CHORD_TYPES[state.chordType].label;
+$("chordSvg").innerHTML=chordDiagramSVG(shape);
+$("chordInfo").textContent="構成音："+chordNotes(state.chordRoot,state.chordType).join(" – ")+"｜指型："+shape.kind+
+"｜按法（六弦→一弦）："+shape.frets.map(f=>f<0?"×":f).join(" ");}
+function strum(arp){if(!ensureCtx())return;actx.resume();const shape=getChordShape(state.chordRoot,state.chordType);
+let k=0;shape.frets.forEach((f,s)=>{if(f>=0){pluck(noteAt(s,f).freq,actx.currentTime+k*(arp?0.22:0.045));k++;}});}
+/* quiz */
+const INTERVALS=[{semi:1,name:"小二度"},{semi:2,name:"大二度"},{semi:3,name:"小三度"},{semi:4,name:"大三度"},
+{semi:5,name:"完全四度"},{semi:7,name:"完全五度"},{semi:9,name:"大六度"},{semi:11,name:"大七度"},{semi:12,name:"完全八度"}];
+function makeQuiz(mode,rng){rng=rng||Math.random;mode=mode||state.quiz.mode;
+if(mode==="chord"){const types=["major","minor","7","maj7","min7"];const ans=types[Math.floor(rng()*types.length)];
+const root=Math.floor(rng()*12);let opts=[ans];while(opts.length<4){const t=types[Math.floor(rng()*types.length)];if(!opts.includes(t))opts.push(t);}
+opts.sort(()=>rng()-0.5);return{mode,root,answer:ans,options:opts,
+label:t=>NOTES[root]+CHORD_TYPES[t].suffix+"（"+CHORD_TYPES[t].label+"）"};}
+const ans=INTERVALS[Math.floor(rng()*INTERVALS.length)];const base=52+Math.floor(rng()*8);
+let opts=[ans];while(opts.length<4){const t=INTERVALS[Math.floor(rng()*INTERVALS.length)];if(!opts.includes(t))opts.push(t);}
+opts.sort(()=>rng()-0.5);return{mode,base,answer:ans.name,semi:ans.semi,options:opts.map(o=>o.name),label:x=>x};}
+let currentQuiz=null;
+function newQuiz(){currentQuiz=makeQuiz($("quizMode").value);state.quiz.mode=currentQuiz.mode;state.quiz.answered=false;
+const box=$("quizOpts");box.innerHTML="";
+currentQuiz.options.forEach(opt=>{const b=document.createElement("button");b.textContent=currentQuiz.label(opt);
+b.onclick=()=>answerQuiz(opt,b);box.appendChild(b);});
+$("quizMsg").textContent="聽完後選出正確答案。";}
+function playQuiz(){if(!currentQuiz)newQuiz();if(!ensureCtx())return;actx.resume();const t=actx.currentTime+0.05;
+if(currentQuiz.mode==="chord"){CHORD_TYPES[currentQuiz.answer].intervals.forEach(iv=>pluck(midiToFreq(57-9+currentQuiz.root+iv),t));}
+else{pluck(midiToFreq(currentQuiz.base),t);pluck(midiToFreq(currentQuiz.base+currentQuiz.semi),t+0.75);}}
+function answerQuiz(opt,btn){if(state.quiz.answered||!currentQuiz)return;state.quiz.answered=true;state.quiz.total++;
+const ok=opt===currentQuiz.answer;
+if(ok){state.quiz.score++;state.quiz.streak++;btn.classList.add("on");$("quizMsg").textContent="✅ 答對了！";}
+else{state.quiz.streak=0;$("quizMsg").textContent="❌ 正確答案是："+currentQuiz.label(currentQuiz.answer);}
+$("qScore").textContent=state.quiz.score;$("qTotal").textContent=state.quiz.total;$("qStreak").textContent=state.quiz.streak;return ok;}
+/* metronome */
+let metroTimer=null,metroNext=0;
+function metroTick(){while(metroNext<actx.currentTime+0.12){const beat=state.metronome.beat;
+click(metroNext,beat===0);const delay=Math.max(0,(metroNext-actx.currentTime)*1000);
+setTimeout(()=>{if(!state.metronome.playing)return;const fl=$("flash");fl.textContent=beat+1;
+fl.className=beat===0?"accent":"hit";fl.id="flash";setTimeout(()=>fl.className="",110);},delay);
+metroNext+=60/state.metronome.bpm;state.metronome.beat=(beat+1)%state.metronome.beats;}}
+function toggleMetronome(){if(state.metronome.playing){state.metronome.playing=false;clearInterval(metroTimer);
+$("metroBtn").textContent="▶ 開始";$("flash").textContent="–";return false;}
+if(!ensureCtx())return false;actx.resume();state.metronome.playing=true;state.metronome.beat=0;
+metroNext=actx.currentTime+0.06;metroTimer=setInterval(metroTick,25);metroTick();
+$("metroBtn").textContent="⏸ 停止";return true;}
+/* tuner */
+function autocorrelate(buf,sr){let rms=0;for(let i=0;i<buf.length;i++)rms+=buf[i]*buf[i];
+rms=Math.sqrt(rms/buf.length);if(rms<0.01)return -1;
+let r1=0,r2=buf.length-1;const th=0.2;
+while(r1<buf.length/2&&Math.abs(buf[r1])<th)r1++;while(r2>buf.length/2&&Math.abs(buf[r2])<th)r2--;
+const b=buf.slice(r1,r2);if(b.length<32)return -1;
+const c=new Array(b.length).fill(0);
+for(let lag=0;lag<b.length;lag++){let sum=0;for(let i=0;i<b.length-lag;i++)sum+=b[i]*b[i+lag];c[lag]=sum;}
+let d=0;while(d+1<c.length&&c[d]>c[d+1])d++;
+let maxv=-1,maxp=-1;for(let i=d;i<c.length;i++)if(c[i]>maxv){maxv=c[i];maxp=i;}
+if(maxp<=0)return -1;
+const x1=c[maxp-1]||c[maxp],x2=c[maxp],x3=c[maxp+1]||c[maxp];
+const shift=(x3-x1)/(2*(2*x2-x1-x3)||1);return sr/(maxp+shift);}
+function freqToNote(freq){if(!freq||freq<=0)return null;const midiFloat=69+12*Math.log2(freq/440);
+const midi=Math.round(midiFloat),cents=Math.round((midiFloat-midi)*100);
+return{midi,name:midiToName(midi),octave:Math.floor(midi/12)-1,cents};}
+let micStream=null,micRAF=null;
+async function toggleMic(){const btn=$("micBtn");
+if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;cancelAnimationFrame(micRAF);
+btn.textContent="🎤 啟用麥克風調音";$("tunerNote").textContent="–";$("tunerInfo").textContent="已停止麥克風。";return false;}
+if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!ensureCtx()){
+$("tunerInfo").textContent="此瀏覽器不支援麥克風調音，請用上方參考音。";return false;}
+try{micStream=await navigator.mediaDevices.getUserMedia({audio:true});}
+catch(e){$("tunerInfo").textContent="麥克風權限被拒絕或無法使用，請用上方參考音調音。";return false;}
+actx.resume();const src=actx.createMediaStreamSource(micStream),an=actx.createAnalyser();an.fftSize=2048;src.connect(an);
+const buf=new Float32Array(an.fftSize);btn.textContent="⏹ 停止麥克風";
+const loop=()=>{if(!micStream)return;an.getFloatTimeDomainData(buf);
+const f=autocorrelate(buf,actx.sampleRate),n=freqToNote(f);
+if(n&&f>50&&f<1200){$("tunerNote").textContent=n.name+n.octave;
+$("tunerInfo").textContent=f.toFixed(1)+" Hz，偏差 "+(n.cents>0?"+":"")+n.cents+" cents"+(Math.abs(n.cents)<=5?" ✅ 準了！":n.cents<0?"（偏低，轉緊）":"（偏高，放鬆）");
+$("tunerNeedle").style.left=(50+Math.max(-50,Math.min(50,n.cents)))+"%";}
+micRAF=requestAnimationFrame(loop);};loop();return true;}
+function init(){
+NOTES.forEach((n,i)=>{[$("rootSel"),$("chordRoot")].forEach(sel=>{const o=document.createElement("option");o.value=i;o.textContent=n;sel.appendChild(o);});});
+Object.keys(SCALES).forEach(n=>{const o=document.createElement("option");o.value=n;o.textContent=n;$("scaleSel").appendChild(o);});
+Object.keys(CHORD_TYPES).forEach(t=>{const o=document.createElement("option");o.value=t;o.textContent=CHORD_TYPES[t].label+" ("+ (CHORD_TYPES[t].suffix||"")+")";$("chordType").appendChild(o);});
+$("rootSel").value=state.root;$("scaleSel").value=state.scale;$("chordRoot").value=state.chordRoot;$("chordType").value=state.chordType;
+$("rootSel").onchange=e=>{state.root=+e.target.value;renderFretboard();};
+$("scaleSel").onchange=e=>{state.scale=e.target.value;renderFretboard();};
+$("labelsBtn").onclick=()=>{state.showLabels=!state.showLabels;
+$("labelsBtn").textContent=state.showLabels?"顯示音名":"顯示級數";$("labelsBtn").classList.toggle("on",state.showLabels);renderFretboard();};
+$("playScaleBtn").onclick=()=>{if(!ensureCtx())return;actx.resume();
+SCALES[state.scale].intervals.concat([12]).forEach((iv,k)=>pluck(midiToFreq(57-9+state.root+iv),actx.currentTime+k*0.32));};
+$("chordRoot").onchange=e=>{state.chordRoot=+e.target.value;renderChord();};
+$("chordType").onchange=e=>{state.chordType=e.target.value;renderChord();};
+$("strumBtn").onclick=()=>strum(false);$("arpBtn").onclick=()=>strum(true);
+$("quizPlay").onclick=playQuiz;$("quizNext").onclick=()=>{newQuiz();playQuiz();};
+$("quizMode").onchange=newQuiz;
+$("metroBpm").oninput=e=>{state.metronome.bpm=+e.target.value;$("metroVal").textContent=e.target.value;};
+$("beatsSel").onchange=e=>{state.metronome.beats=+e.target.value;state.metronome.beat=0;};
+$("metroBtn").onclick=toggleMetronome;
+STRING_NAMES.forEach((n,s)=>{const b=document.createElement("button");
+b.textContent=n+" "+midiToFreq(TUNING[s]).toFixed(1)+"Hz";
+b.onclick=()=>{ensureCtx()&&actx.resume();pluck(midiToFreq(TUNING[s]));};$("refTones").appendChild(b);});
+$("micBtn").onclick=toggleMic;
+renderFretboard();renderChord();newQuiz();}
+init();
+window.__app={state,NOTES,TUNING,FRETS,SCALES,CHORD_TYPES,OPEN,noteAt,midiToName,midiToFreq,scaleNotes,
+chordNotes,getChordShape,chordDiagramSVG,makeQuiz,answerQuiz,autocorrelate,freqToNote,toggleMetronome,pluck,
+get currentQuiz(){return currentQuiz;}};
+</script></body></html>
